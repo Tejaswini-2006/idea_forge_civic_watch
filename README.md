@@ -153,8 +153,68 @@ CivicWatch includes built-in intelligent demo heuristics that work 100% offline.
 
 ---
 
-## 🔒 Security & Firebase Rules
-- **Role-Based Access Control**: `admin-guard.js` protects administrative routes, verifying officer credentials against Firestore.
-- **XSS & Injection Protection**: Strict DOM sanitization helper (`utils.js`) with input escaping and protocol verification.
-- **firestore.rules**: Public read on complaints, schema-validated writes, updates restricted to authenticated municipal officers.
-- **storage.rules**: 25MB file upload limit, MIME type matching (`image/*`, `audio/*`, `video/*`).
+## 📁 Project Structure
+
+```text
+idea_forge_civic_watch/
+├── index.html          # Homepage & Ward Scorecard v2
+├── report.html         # Multimodal citizen reporting form
+├── issues.html         # Public grievance ledger, map/heatmap & RTI modal
+├── admin-login.html    # Officer authentication page
+├── admin.html          # Officer control panel & Proof-of-Fix modal
+├── script.js           # Shared app controller
+├── report.js           # Reporting & 50m duplicate clustering flow
+├── issues.js           # Public ledger & RTI draft generation
+├── dashboard.js        # Ward Scorecard v2 aggregation
+├── admin.js            # Status transitions & proof-of-fix logic
+├── admin-guard.js      # Auth & officer guard for admin.html
+├── ai.js               # Gemini multimodal triage + offline demo fallback
+├── geo.js              # Mumbai wards & Haversine proximity math
+├── utils.js            # Escaping/sanitization helpers
+├── seed.js             # Seed utility
+├── firebase.js         # Firebase SDK initialization
+├── firebase.json       # Hosting (`public: "."`) & rules config
+├── firestore.rules     # Cloud Firestore security rules
+├── storage.rules       # Firebase Storage security rules
+├── .firebaserc         # Firebase CLI project alias
+├── .env.example        # Environment configuration template
+└── style.css           # Stylesheet
+```
+
+---
+
+## 🔒 Security & Configuration Analysis
+
+- **Implemented Controls:**
+  - `admin-guard.js` protects `admin.html` and redirects unauthenticated visitors to `admin-login.html`.
+  - `utils.js` provides HTML escaping/sanitization helpers.
+  - `firestore.rules` enforces schema fields and `description.size() <= 2000` on complaint creation.
+  - `storage.rules` restricts uploads under `complaints/` to `< 25 MB` and `image/*`, `audio/*`, or `video/*` MIME types.
+  - `GEMINI_API_KEY` is optional; users supply their own key via the in-app modal (stored in `localStorage`) with offline fallback heuristics.
+- **Important Production Hardening Findings (Verified in Code):**
+  1. **Overly Permissive `firestore.rules`:** Currently allows `allow write: if request.auth != null;` on `/officers/{officerId}` and `allow update, delete: if request.auth != null;` on `/Complaints/{complaintId}` — any authenticated user could self-grant officer privileges or modify complaints. Restrict writes using Firebase Auth **Custom Claims** (`request.auth.token.role == 'officer'`) or read-only admin-managed officer docs.
+  2. **Demo / Email Substring Bypasses in `admin-guard.js`:** `?demo=true` activates a demo officer UI, and emails containing `"officer"`, `"gov.in"`, or `"admin"` auto-write officer documents to Firestore. Remove both before production deployment.
+  3. **Client-Side Gemini Key:** Calling Gemini directly from the browser exposes any key stored in `localStorage` to XSS/DevTools inspection. Proxy calls through Firebase Cloud Functions in production.
+
+---
+
+## 📈 Feasibility, Scalability & Future Scope
+
+- **Feasibility:** Strong serverless hackathon MVP combining multimodal reporting, Haversine duplicate clustering, SLA tracking, and offline fallback triage with zero build step.
+- **Scalability:** Move Gemini calls to Cloud Functions, replace full-collection Firestore reads with geohash/composite-indexed paginated queries, and compute Ward Scorecard aggregates server-side on write triggers.
+- **Future Scope:** Strict custom-claim RBAC rules, server-side Gemini triage proxy, automated unit tests for `geo.js` / `ai.js` / SLA math, and real municipal CRM webhooks.
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository and create a branch (`git checkout -b feature/your-feature`).
+2. Never commit real private keys, service-account JSONs, or `.env` files.
+3. Review `firestore.rules` and `storage.rules` before submitting changes that touch auth or uploads.
+
+---
+
+## 📄 Repository & License
+
+- **Repository:** https://github.com/Tejaswini-2006/idea_forge_civic_watch
+- **License:** No `LICENSE` file is currently present in the repository.
